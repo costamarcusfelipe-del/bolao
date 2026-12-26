@@ -67,10 +67,15 @@ code{word-break:break-all;color:var(--yellow);text-transform:none}
   var a=document.getElementById('app');
   function aviso(t){a.innerHTML='<div class="login-card"><p class="err">'+t[0]+'</p><p class="dim">'+t[1]+'</p></div>'}
   if(location.protocol==='file:')return aviso(['Abra pelo endereço do site','O login não funciona abrindo o arquivo direto do computador. Use costamarcusfelipe-del.github.io/bolao']);
-  setTimeout(function(){if(a.textContent.trim()==='Carregando...')aviso(['Não foi possível carregar','Verifique a internet, atualize a página e confirme que o site está publicado no GitHub Pages.'])},8000);
+  var motivo='';
+  function e(s){return String(s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})}
+  window.addEventListener('error',function(x){motivo=x.message||'erro de script'});
+  window.addEventListener('unhandledrejection',function(x){motivo=(x.reason&&(x.reason.code||x.reason.message))||'erro'});
+  window.__falha=function(){motivo='não foi possível baixar a biblioteca do Firebase (internet, rede ou bloqueador de anúncios)'};
+  setTimeout(function(){if(a.textContent.trim()==='Carregando...')aviso(['Não foi possível carregar','Motivo: '+e(motivo||'sem resposta do Firebase')+'. Atualize a página (Ctrl+F5).'])},8000);
 })();
 </script>
-<script type="module">
+<script type="module" onerror="window.__falha()">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,signOut} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import {getFirestore,doc,getDoc,setDoc,updateDoc,deleteDoc,collection,getDocs,addDoc,query,where,Timestamp,serverTimestamp} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
