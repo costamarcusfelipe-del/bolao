@@ -57,6 +57,8 @@ input::placeholder{color:var(--gray);text-transform:uppercase}
 .p3{color:var(--ltgrn)}.p1{color:var(--yellow)}.p0{color:var(--red)}
 table{width:100%;border-collapse:collapse}
 td{padding:8px 3px;border-bottom:2px solid var(--dgray)}
+.esc{display:block;width:36px;height:36px;margin:0 auto 4px;object-fit:contain}
+.sg{display:flex;align-items:center;justify-content:center;font-size:9px;color:var(--yellow);border:2px solid var(--purple);background:var(--royal)}
 code{word-break:break-all;color:var(--yellow);text-transform:none}
 </style>
 </head>
@@ -93,6 +95,13 @@ const auth=getAuth(app),db=getFirestore(app);
 const qa=new URLSearchParams(location.search).get('ano'),hoje=new Date();
 const ANO=/^20\d\d$/.test(qa)?qa:String(hoje.getFullYear()+(hoje.getMonth()===11&&hoje.getDate()>=10?1:0));
 // Clubes da Série A (atualizar a cada ano; o robô fará isso sozinho depois)
+// Escudos: A = fonte que já funcionava (principal); B = catálogo football-logos.cc (reserva e clubes novos)
+const ESC_A={"Flamengo": "https://cdn.soccerwiki.org/images/logos/clubs/294.png", "Palmeiras": "https://cdn.soccerwiki.org/images/logos/clubs/300.png", "Corinthians": "https://cdn.soccerwiki.org/images/logos/clubs/290.png", "São Paulo": "https://cdn.soccerwiki.org/images/logos/clubs/306.png", "Fluminense": "https://cdn.soccerwiki.org/images/logos/clubs/295.png", "Grêmio": "https://cdn.soccerwiki.org/images/logos/clubs/602.png", "Atlético-MG": "https://cdn.soccerwiki.org/images/logos/clubs/286.png", "Cruzeiro": "https://cdn.soccerwiki.org/images/logos/clubs/292.png", "Bahia": "https://cdn.soccerwiki.org/images/logos/clubs/1473.png", "Vasco": "https://cdn.soccerwiki.org/images/logos/clubs/307.png", "Santos": "https://cdn.soccerwiki.org/images/logos/clubs/304.png", "Athletico-PR": "https://cdn.soccerwiki.org/images/logos/clubs/287.png", "Coritiba": "https://cdn.soccerwiki.org/images/logos/clubs/291.png", "Red Bull Bragantino": "https://cdn.soccerwiki.org/images/logos/clubs/1447.png", "Mirassol": "https://cdn.soccerwiki.org/images/logos/clubs/2813.png", "Vitória": "https://cdn.soccerwiki.org/images/logos/clubs/1237.png"};
+const ESC_B={"Flamengo": "https://assets.football-logos.cc/logos/brazil/512x512/flamengo.0ec2cd2d.png", "Palmeiras": "https://assets.football-logos.cc/logos/brazil/512x512/palmeiras.cd04fee3.png", "Corinthians": "https://assets.football-logos.cc/logos/brazil/512x512/corinthians.c5a2d838.png", "São Paulo": "https://assets.football-logos.cc/logos/brazil/512x512/sao-paulo.7e007a6e.png", "Fluminense": "https://assets.football-logos.cc/logos/brazil/512x512/fluminense.7b0d1eec.png", "Grêmio": "https://assets.football-logos.cc/logos/brazil/512x512/gremio.4ad82819.png", "Atlético-MG": "https://assets.football-logos.cc/logos/brazil/512x512/atletico-mineiro.da10887f.png", "Cruzeiro": "https://assets.football-logos.cc/logos/brazil/512x512/cruzeiro.553140bb.png", "Bahia": "https://assets.football-logos.cc/logos/brazil/512x512/bahia.c8e25c26.png", "Vasco": "https://assets.football-logos.cc/logos/brazil/512x512/vasco-da-gama.2d89e86d.png", "Santos": "https://assets.football-logos.cc/logos/brazil/512x512/santos.f310d725.png", "Athletico-PR": "https://assets.football-logos.cc/logos/brazil/512x512/athletico-paranaense.70f7d27b.png", "Coritiba": "https://assets.football-logos.cc/logos/brazil/512x512/coritiba.2ee6cc01.png", "Red Bull Bragantino": "https://assets.football-logos.cc/logos/brazil/512x512/rb-bragantino.4d50223b.png", "Mirassol": "https://assets.football-logos.cc/logos/brazil/512x512/mirassol.2e37e77a.png", "Vitória": "https://assets.football-logos.cc/logos/brazil/512x512/vitoria.0c401ef5.png", "Fortaleza": "https://assets.football-logos.cc/logos/brazil/512x512/fortaleza.a7fb9de2.png", "Juventude": "https://assets.football-logos.cc/logos/brazil/512x512/juventude.babee861.png", "Novorizontino": "https://assets.football-logos.cc/logos/brazil/512x512/novorizontino.dfa56741.png", "Vila Nova": "https://assets.football-logos.cc/logos/brazil/512x512/vila-nova.1b978247.png"};
+const sigla=n=>String(n).normalize('NFD').replace(/[^A-Za-z]/g,'').slice(0,3).toUpperCase();
+const escudo=(n,u)=>{const ext=u&&/^https:\/\//.test(u)?u:null,a=ext||ESC_A[n],b=ESC_B[n],url=a||b;
+  const bd=`<span class="esc sg">${esc(sigla(n))}</span>`;
+  return url?`<img class="esc" src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-alt="${esc(a&&b&&a!==b?b:'')}" data-b="${esc(bd)}" onerror="if(this.dataset.alt&&!this.dataset.t){this.dataset.t=1;this.src=this.dataset.alt}else{this.outerHTML=this.dataset.b}">`:bd};
 const TIMES=['Flamengo','Palmeiras','Corinthians','São Paulo','Fluminense','Grêmio','Atlético-MG','Cruzeiro','Bahia','Vasco','Santos','Athletico-PR','Coritiba','Red Bull Bragantino','Mirassol','Vitória','Fortaleza','Juventude','Novorizontino','Vila Nova'];
 const $=document.getElementById('app');
 let user=null,perfil=null,isAdmin=false,temp=null,tab='p',R=1,jogos=[],meus={},modo='entrar',nomeCad='';
@@ -154,7 +163,7 @@ const linhaJogo=g=>{
   const campo=(k,val)=>`<input class="n" type="number" inputmode="numeric" min="0" max="20" data-k="${k}" value="${val??''}" ${f?'disabled':''} aria-label="${k==='gc'?'Gols de '+esc(g.casa):'Gols de '+esc(g.fora)}">`;
   return `<div class="card jg" data-j="${esc(g.id)}">
     <div class="qd"><span>${esc(quando(g))}${f&&!ok?' · fechado':''}</span><span class="st"></span></div>
-    <div class="pl"><span class="t">${esc(g.casa)}</span>${campo('gc',p?.gc)}<b>x</b>${campo('gf',p?.gf)}<span class="t">${esc(g.fora)}</span></div>
+    <div class="pl"><span class="t">${escudo(g.casa,g.escCasa)}${esc(g.casa)}</span>${campo('gc',p?.gc)}<b>x</b>${campo('gf',p?.gf)}<span class="t">${escudo(g.fora,g.escFora)}${esc(g.fora)}</span></div>
     ${ok?`<div class="rs">Resultado ${g.gc} x ${g.gf} · ${x!=null?`<span class="p${x}">+${x} pts</span>`:'sem palpite'}</div>`:''}
     ${isAdmin?`<div class="pl" style="margin-top:8px"><span class="dim">Placar:</span><input class="n" id="rc_${g.id}" type="number" min="0" value="${g.gc??''}"><b>x</b><input class="n" id="rf_${g.id}" type="number" min="0" value="${g.gf??''}"><button class="sm" data-a="resultado" data-id="${g.id}">OK</button></div>`:''}
   </div>`;
