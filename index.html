@@ -41,7 +41,7 @@ input::placeholder{color:var(--gray);text-transform:uppercase}
 .who{display:flex;align-items:center;gap:8px;font-size:8px;color:var(--gray)}
 .star{color:var(--yellow)}
 .app-nav{display:flex;background:var(--navy);border-bottom:4px solid var(--yellow);box-shadow:0 4px 0 #000;margin:0 -12px 14px}
-.nav-tab{flex:1;margin:0;border:0;box-shadow:none;background:transparent;color:var(--gray);padding:12px 4px;font-size:9px}
+.nav-tab{flex:1;margin:0;border:0;box-shadow:none;background:transparent;color:var(--gray);padding:12px 2px;font-size:8px}
 .nav-tab:hover{background:var(--royal);border-color:transparent}
 .nav-tab:active{transform:none}
 .nav-tab.on{background:var(--purple);color:var(--yellow)}
@@ -100,8 +100,9 @@ const escudo=(n,u)=>{const ext=u&&/^https:\/\//.test(u)?u:null,a=ext||ESC_A[n],b
   const bd=`<span class="esc sg">${esc(sigla(n))}</span>`;
   return url?`<img class="esc" src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-alt="${esc(a&&b&&a!==b?b:'')}" data-b="${esc(bd)}" onerror="if(this.dataset.alt&&!this.dataset.t){this.dataset.t=1;this.src=this.dataset.alt}else{this.outerHTML=this.dataset.b}">`:bd};
 const TIMES=['Flamengo','Palmeiras','Corinthians','São Paulo','Fluminense','Grêmio','Atlético-MG','Cruzeiro','Bahia','Vasco','Santos','Athletico-PR','Coritiba','Red Bull Bragantino','Mirassol','Vitória','Fortaleza','Juventude','Novorizontino','Vila Nova'];
+const CAMPEOES_BASE=[{ano:'2025',nome:'Ricardo'},{ano:'2026',nome:'Rodrigo'}];
 const $=document.getElementById('app');
-let user=null,perfil=null,isAdmin=false,temp=null,tab='p',R=1,jogos=[],meus={},modo='entrar',nomeCad='';
+let user=null,perfil=null,isAdmin=false,temp=null,tab='p',R=1,jogos=[],meus={},modo='entrar',nomeCad='',campeoes=[];
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const v=id=>document.getElementById(id)?.value||'';
@@ -111,10 +112,25 @@ const fechado=g=>g.gc!=null||(g.inicio&&g.inicio.toMillis()<=Date.now());
 const quando=g=>g.inicio?g.inicio.toDate().toLocaleString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'Horário a definir';
 const logo=`BRASILEIRAO <span>'${ANO.slice(2)}</span>`;
 const cab=sub=>`<div class="login-header"><span class="ball">⚽</span><span class="login-title">BRASILEIRAO '${ANO.slice(2)}</span><span class="login-sub">▶ ${sub} ◀</span></div>`;
-const star=n=>['ricardo','rodrigo'].includes(String(n).toLowerCase().trim())?' <span class="star">★</span>':'';
+const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();
+const star=n=>{const titulos=campeoes.filter(c=>norm(c.nome)===norm(n)).length;return titulos?`<span class="star">${'★'.repeat(titulos)} </span>`:''};
+const nomeComEstrela=n=>`${star(n)}${esc(n)}`;
 const erros={'auth/invalid-credential':'E-mail ou senha incorretos.','auth/invalid-email':'E-mail inválido.','auth/email-already-in-use':'Esse e-mail já tem conta.','auth/weak-password':'Senha fraca: use 6 caracteres ou mais.','auth/too-many-requests':'Muitas tentativas. Aguarde um pouco.'};
 
 // ---------- dados ----------
+async function carregarCampeoes(){
+  try{
+    const s=await getDoc(doc(db,'config','campeoes'));
+    if(s.exists()&&Array.isArray(s.data().lista)){
+      campeoes=s.data().lista;
+    }else{
+      campeoes=[...CAMPEOES_BASE];
+      if(isAdmin)await setDoc(doc(db,'config','campeoes'),{lista:campeoes});
+    }
+  }catch(e){
+    campeoes=[...CAMPEOES_BASE];
+  }
+}
 async function carregarRodada(){
   if(!temp){jogos=[];meus={};return}
   const [gs,ps]=await Promise.all([
@@ -148,7 +164,7 @@ const telaLogin=()=>`<div class="login-card">${cab(modo==='criar'?'CRIE SUA CONT
 </div>`;
 
 const telaPendente=()=>`<div class="login-card">${cab('AGUARDANDO')}
-  <p>Olá, ${esc(perfil.nome)}${star(perfil.nome)}!</p>
+  <p>Olá, ${nomeComEstrela(perfil.nome)}!</p>
   <p class="dim">Seu cadastro está esperando a aprovação do admin.</p>
   <button data-a="recarregar">▶ Já fui aprovado ◀</button>
   <button class="alt" data-a="sair">Sair</button>
@@ -162,7 +178,7 @@ const linhaJogo=g=>{
     <div class="qd"><span>${esc(quando(g))}${f&&!ok?' · fechado':''}</span><span class="st"></span></div>
     <div class="pl"><span class="t">${escudo(g.casa,g.escCasa)}${esc(g.casa)}</span>${campo('gc',p?.gc)}<b>x</b>${campo('gf',p?.gf)}<span class="t">${escudo(g.fora,g.escFora)}${esc(g.fora)}</span></div>
     ${ok?`<div class="rs">Resultado ${g.gc} x ${g.gf} · ${x!=null?`<span class="p${x}">+${x} pts</span>`:'sem palpite'}</div>`:''}
-    ${isAdmin?`<div class="pl" style="margin-top:8px"><span class="dim">Placar:</span><input class="n" id="rc_${g.id}" type="number" min="0" value="${g.gc??''}"><b>x</b><input class="n" id="rf_${g.id}" type="number" min="0" value="${g.gf??''}"><button class="sm" data-a="resultado" data-id="${g.id}">OK</button></div>`:''}
+    ${isAdmin?`<div class="pl" style="margin-top:8px"><span class="dim">Placar:</span><input class="n" id="rc_${g.id}" type="number" min="0" value="${g.gc??''}"><b>x</b><input class="n" id="rf_${g.id}" type="number" min="0" value="${g.gf??''}"><button class="sm" data-a="resultado" data-id="${g.id}">OK</button><button class="alt sm" data-a="apagarJogo" data-id="${g.id}" title="Apagar jogo">X</button></div>`:''}
   </div>`;
 };
 
@@ -170,9 +186,10 @@ function telaPalpites(){
   if(!temp)return isAdmin
     ?`<div class="card"><p>A temporada ${ANO} ainda não foi aberta.</p><button data-a="criarTemp">Abrir temporada ${ANO}</button></div>`
     :`<div class="card dim">A temporada ${ANO} ainda não foi aberta.</div>`;
-  return `<div class="bar"><button class="alt sm" data-a="rod" data-v="-1" aria-label="Rodada anterior">◀</button>
+  const maxR=isAdmin?38:temp.rodada;
+  return `<div class="bar"><button class="alt sm" data-a="rod" data-v="-1" ${R<=1?'disabled':''} aria-label="Rodada anterior">◀</button>
     <span>Rodada ${R}${R===temp.rodada?' · atual':''}</span>
-    <button class="alt sm" data-a="rod" data-v="1" aria-label="Próxima rodada">▶</button></div>
+    <button class="alt sm" data-a="rod" data-v="1" ${R>=maxR?'disabled':''} aria-label="Próxima rodada">▶</button></div>
     ${isAdmin&&R!==temp.rodada?'<button class="alt sm" data-a="definirAtual">Marcar como rodada atual</button>':''}
     ${jogos.length?jogos.map(linhaJogo).join(''):'<div class="card dim">Nenhum jogo nesta rodada.</div>'}`;
 }
@@ -182,18 +199,27 @@ async function telaRanking(){
   if(!r.exists())return '<div class="card dim">O ranking ainda não foi calculado.</div>';
   const L=[...r.data().jogadores].sort((a,b)=>b.pts-a.pts||b.exatos-a.exatos);
   let pos=0;
-  const linhas=L.map((j,i)=>{if(!i||j.pts!==L[i-1].pts)pos=i+1;return `<tr><td>${pos}º</td><td>${esc(j.nome)}${star(j.nome)}</td><td>${j.pts}</td><td class="dim">${j.exatos}</td></tr>`}).join('');
+  const linhas=L.map((j,i)=>{if(!i||j.pts!==L[i-1].pts)pos=i+1;return `<tr><td>${pos}º</td><td>${nomeComEstrela(j.nome)}</td><td>${j.pts}</td><td class="dim">${j.exatos}</td></tr>`}).join('');
   const t=r.data().atualizadoEm?.toDate().toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})||'';
   return `<div class="card"><table><tr class="dim"><td></td><td>Jogador</td><td>Pts</td><td>Exatos</td></tr>${linhas}</table>
     <p class="dim" style="margin-top:8px">Atualizado em ${esc(t)}</p></div>`;
 }
 
+function telaCampeoes(){
+  const ord=[...campeoes].sort((a,b)=>Number(b.ano)-Number(a.ano));
+  const linhas=ord.map(c=>`<tr><td>${esc(c.ano)}</td><td><span class="star">★</span> ${esc(c.nome)}</td></tr>`).join('');
+  return `<div class="card"><p style="color:var(--yellow);margin-bottom:8px">🏆 Galeria de Campeões</p>
+    <table><tr class="dim"><td>Ano</td><td>Campeão</td></tr>${linhas}</table></div>`;
+}
+
 async function telaAdmin(){
   const js=await getDocs(collection(db,'jogadores'));
   const L=js.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.aprovado-b.aprovado||String(a.nome).localeCompare(b.nome));
-  const lista=L.map(j=>`<div class="bar" style="margin:6px 0"><span>${esc(j.nome)}${star(j.nome)}${j.aprovado?'':' <span class="err">· pendente</span>'}</span><span>
+  const lista=L.map(j=>`<div class="bar" style="margin:6px 0"><span>${nomeComEstrela(j.nome)}${j.aprovado?'':' <span class="err">· pendente</span>'}</span><span>
     ${j.aprovado?'':`<button class="sm" data-a="aprovar" data-id="${esc(j.id)}">Aprovar</button>`}
     ${j.id===user.uid?'':`<button class="alt sm" data-a="remover" data-id="${esc(j.id)}">Remover</button>`}</span></div>`).join('');
+  const listaCamp=campeoes.map((c,i)=>`<div class="bar" style="margin:6px 0"><span>${esc(c.ano)} · <span class="star">★</span> ${esc(c.nome)}</span>
+    <button class="alt sm" data-a="remCampeao" data-v="${i}">X</button></div>`).join('');
   return `<div class="card"><p>Jogadores</p>${lista}</div>
   <div class="card"><p>Novo jogo</p>
     <input id="nr" type="number" min="1" max="38" placeholder="Rodada" value="${R}">
@@ -201,8 +227,15 @@ async function telaAdmin(){
     <datalist id="times">${TIMES.map(t=>`<option value="${esc(t)}">`).join('')}</datalist>
     <input id="nq" type="datetime-local" aria-label="Data e hora do jogo">
     <button data-a="novoJogo">Adicionar jogo</button></div>
+  <div class="card"><p>Campeões e Estrelas</p><p class="dim">Quem está nesta lista ganha ★ na frente do nome.</p>
+    ${listaCamp}
+    <input id="cano" type="number" min="2020" max="2099" placeholder="Ano (ex: 2027)" value="${ANO}">
+    <input id="cnome" placeholder="Nome do campeão" maxlength="30">
+    <button data-a="addCampeao">Adicionar campeão</button></div>
   <div class="card"><p>Ranking</p><p class="dim">Soma os pontos dos jogos com placar lançado.</p>
-    <button data-a="ranking">Atualizar ranking</button></div>`;
+    <button data-a="ranking">Atualizar ranking</button></div>
+  <div class="card"><p>Limpar Testes</p><p class="dim">Apaga todos os jogos, palpites e zera o ranking desta temporada.</p>
+    <button class="btn-exit" style="width:100%;margin-top:6px" data-a="zerarTeste">Zerar tudo para começar</button></div>`;
 }
 
 async function render(){
@@ -210,9 +243,9 @@ async function render(){
     if(!user)$.innerHTML=telaLogin();
     else if(!perfil.aprovado&&!isAdmin)$.innerHTML=telaPendente();
     else{
-      const aba=['p','r','a'].map((k,i)=>(k==='a'&&!isAdmin)?'':`<button class="nav-tab${tab===k?' on':''}" data-a="aba" data-v="${k}">${['Palpites','Ranking','Admin'][i]}</button>`).join('');
-      const corpo=tab==='r'?await telaRanking():tab==='a'&&isAdmin?await telaAdmin():telaPalpites();
-      $.innerHTML=`<header class="app-header"><span class="app-logo">${logo}</span><span class="who">${esc(perfil.nome)}${star(perfil.nome)}<button class="btn-exit" data-a="sair">SAIR</button></span></header><nav class="app-nav">${aba}</nav>${corpo}`;
+      const aba=['p','r','c','a'].map((k,i)=>(k==='a'&&!isAdmin)?'':`<button class="nav-tab${tab===k?' on':''}" data-a="aba" data-v="${k}">${['Palpites','Ranking','Campeões','Admin'][i]}</button>`).join('');
+      const corpo=tab==='r'?await telaRanking():tab==='c'?telaCampeoes():tab==='a'&&isAdmin?await telaAdmin():telaPalpites();
+      $.innerHTML=`<header class="app-header"><span class="app-logo">${logo}</span><span class="who">${nomeComEstrela(perfil.nome)}<button class="btn-exit" data-a="sair">SAIR</button></span></header><nav class="app-nav">${aba}</nav>${corpo}`;
     }
   }catch(e){$.innerHTML=`<div class="login-card">${cab('ERRO')}<p class="err">Erro ao carregar: ${esc(e.code||e.message)}</p></div>`}
 }
@@ -233,11 +266,24 @@ const A={
   sair(){signOut(auth)},
   recarregar(){location.reload()},
   aba(d){tab=d.v;render()},
-  async rod(d){R=Math.min(38,Math.max(1,R+Number(d.v)));await carregarRodada();render()},
+  async rod(d){const maxR=isAdmin?38:(temp?.rodada||1);R=Math.min(maxR,Math.max(1,R+Number(d.v)));await carregarRodada();render()},
   async criarTemp(){await setDoc(doc(db,'temporadas',ANO),{rodada:1});temp={rodada:1};R=1;await carregarRodada();render()},
   async definirAtual(){await updateDoc(doc(db,'temporadas',ANO),{rodada:R});temp.rodada=R;render()},
   async aprovar(d){await updateDoc(doc(db,'jogadores',d.id),{aprovado:true});render()},
   async remover(d){if(confirm('Remover este jogador?')){await deleteDoc(doc(db,'jogadores',d.id));render()}},
+  async addCampeao(){
+    const ano=v('cano').trim(),nome=v('cnome').trim();
+    if(!ano||nome.length<2)return alert('Preencha o ano e o nome do campeão.');
+    campeoes.push({ano,nome});
+    await setDoc(doc(db,'config','campeoes'),{lista:campeoes});
+    render();
+  },
+  async remCampeao(d){
+    if(!confirm('Remover este título?'))return;
+    campeoes.splice(Number(d.v),1);
+    await setDoc(doc(db,'config','campeoes'),{lista:campeoes});
+    render();
+  },
   async novoJogo(){
     const r=parseInt(v('nr')),c=v('nc').trim(),f=v('nf').trim(),q=v('nq');
     if(!(r>=1&&r<=38)||!c||!f)return alert('Preencha a rodada e os dois times.');
@@ -249,7 +295,30 @@ const A={
     const a=parseInt(v('rc_'+d.id)),b=parseInt(v('rf_'+d.id));
     if(!(a>=0&&b>=0))return alert('Digite os dois placares.');
     await updateDoc(doc(db,'temporadas',ANO,'jogos',d.id),{gc:a,gf:b});
+    await recalcular();
     await carregarRodada();render();
+  },
+  async apagarJogo(d){
+    if(!confirm('Apagar este jogo de teste?'))return;
+    await deleteDoc(doc(db,'temporadas',ANO,'jogos',d.id));
+    await recalcular();
+    await carregarRodada();render();
+  },
+  async zerarTeste(){
+    if(!confirm('Tem certeza? Isso apaga todos os jogos e palpites de teste e zera o ranking.'))return;
+    const [gs,ps]=await Promise.all([
+      getDocs(collection(db,'temporadas',ANO,'jogos')),
+      getDocs(collection(db,'temporadas',ANO,'palpites'))
+    ]);
+    await Promise.all([
+      ...gs.docs.map(d=>deleteDoc(d.ref)),
+      ...ps.docs.map(d=>deleteDoc(d.ref))
+    ]);
+    await recalcular();
+    R=1;if(temp){await updateDoc(doc(db,'temporadas',ANO),{rodada:1});temp.rodada=1;}
+    await carregarRodada();
+    alert('Tudo zerado e pronto para começar!');
+    tab='p';render();
   },
   async ranking(){await recalcular();alert('Ranking atualizado.');tab='r';render()}
 };
@@ -282,6 +351,7 @@ if(location.protocol!=='file:')onAuthStateChanged(auth,async u=>{
     }
     perfil=p.data();
     isAdmin=(await getDoc(doc(db,'admins',u.uid))).exists();
+    await carregarCampeoes();
     if(perfil.aprovado||isAdmin){
       const t=await getDoc(doc(db,'temporadas',ANO));
       temp=t.exists()?t.data():null;R=temp?.rodada||1;
